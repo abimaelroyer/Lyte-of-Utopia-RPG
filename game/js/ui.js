@@ -183,6 +183,31 @@ function icon(name, cls = "") {
     return span;
 }
 
+// ---- pixel icons (drawn square by square to match the pixel-art sprites) -------
+// Each icon is a grid of text rows: "X" is a filled square, "." is empty.
+// To draw a new one, add a grid here and call pixelIcon("name").
+const PIXEL_ICONS = {
+    sword: [".......XX", "......XXX", ".....XXX.", "X...XXX..", "XX.XXX...", ".XXXX....", "..XX.....", ".XXXX....", "XX..XX..."],
+    shield: ["XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."],
+    cross: ["...XXX...", "...XXX...", "...XXX...", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", "...XXX...", "...XXX...", "...XXX..."],
+    flee: ["......X..", "......XX.", "XX.XXXXXX", ".........", "XXXXXXXXX", ".........", "XX.XXXXXX", "......XX.", "......X.."],
+};
+
+function pixelIcon(name, cls = "") {
+    const rows = PIXEL_ICONS[name] ?? [];
+    const w = rows[0]?.length ?? 0;
+    let squares = "";
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (ch === "X") squares += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+    }));
+    const span = document.createElement("span");
+    span.className = `pixel-icon ${cls}`;
+    span.setAttribute("aria-hidden", "true");
+    // crispEdges keeps the squares sharp instead of blurring their edges.
+    span.innerHTML = `<svg viewBox="0 0 ${w} ${rows.length}" fill="currentColor" shape-rendering="crispEdges">${squares}</svg>`;
+    return span;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Money is counted in credits (1 copper = 1 credit), e.g. "5 credits".
@@ -191,5 +216,5 @@ function credits(n) {
     return `${v.toLocaleString("en-US")} ${v === 1 ? "credit" : "credits"}`;
 }
 
-LOU.ui = { credits, el, formatText, inline, renderChoices, openModal, closeModal, modalOpen, confirmDialog, toast, icon, sleep };
+LOU.ui = { credits, el, formatText, inline, renderChoices, openModal, closeModal, modalOpen, confirmDialog, toast, icon, pixelIcon, sleep };
 })();

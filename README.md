@@ -4,6 +4,8 @@ _Lyte of Utopia_ is a text RPG based on the web novel of the same name by DNA St
 
 You play as **Akira Lyte** and follow his story as it's told in the novel, but with the added twist of being able to change the course of events as much or as little as you like. Explore the world and uncover the secrets hidden in it, or head straight through the main story. It's all up to you.
 
+**Version 0.2.1 demo.** The game is finished as a demo and development has ended, so it won't receive any more updates past this version.
+
 # Installation
 
 After downloading the zip file, extract it and then open the index.html file, it'll open the game in your preferred web browser.

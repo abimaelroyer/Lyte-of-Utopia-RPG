@@ -7,11 +7,17 @@
     <link rel="icon" type="image/png" href="assets/icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400&family=Jacquard+12&family=Pixelify+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="app" class="app is-loading on-title">
+        <!-- Three columns inside one thin frame: the art panel (Akira, or Akira
+             mid-fight) on the left, the story in the middle, and the status
+             column (menu, objective, bars, condition; the opponent mid-fight)
+             on the right. All three are filled in by sidebar.js. -->
+        <div class="top-strip" aria-hidden="true">Lyte of Utopia</div>
+        <aside id="art-panel" class="art-panel" aria-label="Akira"></aside>
         <aside id="sidebar" class="sidebar" aria-label="Akira's status"></aside>
         <div id="sidebar-rail" class="sidebar-rail"></div>
         <!-- On-screen back / forward arrows (back = the ` key). Filled in by engine.js. -->

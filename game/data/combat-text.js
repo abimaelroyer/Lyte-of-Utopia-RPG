@@ -496,27 +496,27 @@ LOU_DATA.combatText = {
         "text": "Congrats! If you're reading this, you've gotten yourself into quite the mess. Let's see if we can figure out how to keep you alive."
       },
       {
-        "target": ".sb-stats .sb-stat:nth-child(1)",
+        "target": ".you-card .sb-bar-health",
         "title": "Health",
         "text": "How much health Akira has left. I'm sure you can figure out what happens if this hits zero, right?"
       },
       {
-        "target": ".sb-stats .sb-stat:nth-child(2)",
+        "target": ".you-yield",
         "title": "Yield level",
         "text": "How much power Akira is letting out. Enemies with a higher yield level than yours are stronger than you. Fight them anyway, if you're feeling brave."
       },
       {
-        "target": ".sb-bar-stamina",
+        "target": ".you-card .sb-bar-stamina",
         "title": "Stamina",
         "text": "Almost everything you do in a fight costs stamina. Don't let it run out, or you'll be punished for it. Use **Recovery** to catch your breath."
       },
       {
-        "target": ".sb-bar-aether",
+        "target": ".you-card .sb-bar-aether",
         "title": "Aether",
         "text": "The energy behind special techniques. Akira doesn't know any yet, but hang on to the thought."
       },
       {
-        "target": ".sb-conditions",
+        "target": ".you-conditions",
         "title": "Condition",
         "text": "Akira's physical, emotional and mental state. Some conditions can give you a real edge in battle. Others will kneecap you."
       },
@@ -538,7 +538,7 @@ LOU_DATA.combatText = {
       {
         "target": ".actions",
         "title": "Pick a move",
-        "text": "Choose a category first: **Combat**, **Defense**, **Recovery** or **Flee**. Then pick a move from it. Press ` to go back to the categories."
+        "text": "Choose a group first: **Attacks**, **Defense**, **Recovery** or **Flee**. Then pick a move from it. Press ` (or **back to all**) to go back to the groups."
       },
       {
         "target": ".actions",
@@ -546,7 +546,7 @@ LOU_DATA.combatText = {
         "text": "Every move shows its tick cost. Whoever is faster lands first, and a hit cancels the other fighter's move for that round. On a tie, your stats decide."
       },
       {
-        "target": ".stage-help",
+        "target": ".combat-help",
         "title": "Need a refresher?",
         "text": "Click **?** any time to go through this tutorial again. Good luck, and try not to embarrass yourself."
       }
