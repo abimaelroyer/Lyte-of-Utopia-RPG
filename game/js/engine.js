@@ -196,7 +196,7 @@ function renderSceneChoices(scene, container) {
     if (scene.ending || !choices.length) {
         choices.push({ text: "Return to the title screen", kind: "end", onSelect: () => { Saves.autosave(); showTitle(); } });
         if (DATA.game?.feedback) {
-            $("scene").append(el("p", { class: "scene-feedback", text: `Thanks for playtesting. ${DATA.game.feedback}` }));
+            $("scene").append(el("p", { class: "scene-feedback", text: `Thanks for playing. ${DATA.game.feedback}` }));
         }
     }
     renderChoices(container, choices);

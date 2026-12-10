@@ -2,11 +2,11 @@
 LOU_DATA.game = {
   "title": "Lyte of Utopia",
   "subtitle": "A text RPG based on the web novel",
-  "version": "0.2.0",
-  "build": "playtest",
+  "version": "0.2.1",
+  "build": "demo",
   "startScene": "ep1Opening",
   "episode": 1,
-  "feedback": "DM downabyzmal on Discord with feedback.",
+  "feedback": "Final version. No further updates are planned.",
   "achievementsMenu": "Achievements",
   "features": {
     "_readme": "Switch parts of the game on or off without deleting them.",
