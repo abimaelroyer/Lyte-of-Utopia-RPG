@@ -1,7 +1,10 @@
-// The left-hand panel: Akira's portrait, where he is and which episode,
-// his health, condition and yield level, then the menu.
+// The two side columns.
+//   Left, the art panel: which episode, Akira's sprite, where he is.
+//   Right, the status column: the menu, the objective, credits, the
+//   health / stamina / aether bars, yield level and his condition.
+// During a fight combat-ui.js fills the "fight-slot" in each column instead.
 //
-// The portrait has no background art yet. When the location art arrives,
+// The art panel has no background art yet. When the location art arrives,
 // re-enable the commented-out block in style.css ("Background art").
 
 (() => {
@@ -21,46 +24,81 @@ let portraitDown = false;
 const features = () => DATA.game?.features ?? {};
 const achievementsMenuName = () => DATA.game?.achievementsMenu ?? "Achievements";
 
+// Roman numerals for the episode label ("Episode II").
+function roman(n) {
+    const table = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+    let out = "";
+    let left = Number(n) || 0;
+    for (const [value, letters] of table) while (left >= value) { out += letters; left -= value; }
+    return out || String(n);
+}
+
+// A few dozen tiny gold and violet specks drifting behind Akira: the aether.
+// They are random each time the game loads, so no two sessions look the same.
+function motes(count) {
+    return Array.from({ length: count }, () => el("span", {
+        class: `mote${Math.random() < 0.3 ? " is-violet" : ""}${Math.random() < 0.25 ? " is-big" : ""}`,
+        style: {
+            left: `${(Math.random() * 100).toFixed(1)}%`,
+            top: `${(Math.random() * 80).toFixed(1)}%`,
+            animationDelay: `${(-Math.random() * 6).toFixed(2)}s`,
+        },
+    }));
+}
+
 function mountSidebar(container, { onMenu }) {
+    // ---- left column: the art panel ----------------------------------------
+    // "portrait" keeps its old name so the location art can hook into
+    // data-ground later, like before.
     const portrait = el(
         "div",
         { class: "portrait", dataset: { ground: "none" } },
-        // Background art layers, kept so the art can drop straight in later.
-        el("div", { class: "portrait-sky" }),
-        el("div", { class: "portrait-orb" }),
+        el("div", { class: "motes" }, motes(40)),
         el("div", { class: "portrait-ground" }),
         el("div", { class: "portrait-anchor" })
     );
     const collapseBtn = el(
         "button",
-        { class: "icon-btn sidebar-collapse", type: "button", "aria-label": "Hide sidebar", title: "Hide sidebar", onclick: () => toggleCollapsed() },
+        { class: "icon-btn sidebar-collapse", type: "button", "aria-label": "Hide the art panel", title: "Hide the art panel", onclick: () => toggleCollapsed() },
         icon("chevronLeft")
     );
+    const episode = el("div", { class: "art-episode" });
+    const caption = el("div", { class: "art-caption" });
+    // Phones only: the bars sit next to Akira in the band at the top.
+    const miniBars = el("div", { class: "art-bars" });
 
-    const info = el("ul", { class: "sb-info" });
+    const artPanel = document.getElementById("art-panel");
+    artPanel.replaceChildren(
+        el("div", { class: "art-story" }, episode, collapseBtn, portrait, caption, miniBars),
+        // Filled by combat-ui.js during a fight (Akira in his fighting pose).
+        el("div", { class: "fight-slot fight-slot-you" })
+    );
+
+    // ---- right column: menu and status -------------------------------------
     const objective = el("div", { class: "sb-objective" });
-    const stats = el("div", { class: "sb-stats" });
+    const money = el("div", { class: "sb-money" });
     const bars = el("div", { class: "sb-bars" });
+    const yieldRow = el("div", { class: "sb-yield" });
     const conditions = el("div", { class: "sb-conditions" });
     const tip = el("p", { class: "sb-tip" });
 
-    // Order: story menus first, then Save and Load side by side, and
-    // Settings alone at the very bottom (it stretches across both columns).
+    // Plain text links in two columns: story menus on the left,
+    // Save / Load / Settings on the right.
     const menuItems = [
-        ["character", "Character", "person"],
-        ["objectives", "Objectives", "flag"],
-        features().journal ? ["journal", "Journal", "book"] : ["achievements", achievementsMenuName(), "trophy"],
-        ["credits", "Credits", "star"],
-        ["save", "Save", "save"],
-        ["load", "Load", "load"],
-        features().settings ? ["settings", "Settings", "gear"] : null,
+        ["character", "Character"],
+        ["save", "Save"],
+        ["objectives", "Objectives"],
+        ["load", "Load"],
+        features().journal ? ["journal", "Journal"] : ["achievements", achievementsMenuName()],
+        features().settings ? ["settings", "Settings"] : null,
+        ["credits", "Credits"],
     ].filter(Boolean);
     const menuButtons = {};
     const menu = el(
         "nav",
         { class: "sb-menu", "aria-label": "Game menu" },
-        menuItems.map(([id, label, ic]) => {
-            const btn = el("button", { class: "sb-menu-btn", type: "button", onclick: () => onMenu(id) }, icon(ic), el("span", { text: label }));
+        menuItems.map(([id, label]) => {
+            const btn = el("button", { class: "sb-menu-btn", type: "button", onclick: () => onMenu(id) }, el("span", { text: label }));
             menuButtons[id] = btn;
             return btn;
         })
@@ -69,35 +107,36 @@ function mountSidebar(container, { onMenu }) {
     const version = el("div", { class: "sb-version", text: `v${DATA.game?.version ?? "?"} ${DATA.game?.build ?? ""}`.trim() });
 
     container.replaceChildren(
-        el("div", { class: "sb-top" }, portrait, collapseBtn),
+        // Filled by combat-ui.js during a fight (the opponent).
+        el("div", { class: "fight-slot fight-slot-foe" }),
         el(
             "div",
             { class: "sb-scroll" },
-            // Name and info rows share one wrapper so the even spacing
-            // treats them as a single section and keeps them together.
-            el("div", { class: "sb-identity" }, el("div", { class: "sb-name", text: "Akira" }), info),
-            objective,
-            stats,
-            bars,
-            conditions,
-            features().tips ? tip : null,
-            menu
+            menu,
+            el("div", { class: "sb-status" },
+                objective,
+                money,
+                bars,
+                yieldRow,
+                conditions,
+                features().tips ? tip : null)
         ),
         version
     );
 
     portraitActor?.destroy();
-    portraitActor = new SpriteActor("akira", { scale: 1 });
+    // Drawn twice its real size so the pixel art fills the panel.
+    portraitActor = new SpriteActor("akira", { scale: 2 });
     portraitDown = false;
     portrait.querySelector(".portrait-anchor").append(portraitActor.el);
 
-    // Expand rail: the button that brings the sidebar back.
+    // Expand rail: the button that brings the art panel back.
     const rail = document.getElementById("sidebar-rail");
     rail.replaceChildren(
-        el("button", { class: "icon-btn", type: "button", "aria-label": "Show sidebar", title: "Show sidebar", onclick: () => setCollapsed(false) }, icon("chevronRight"))
+        el("button", { class: "icon-btn", type: "button", "aria-label": "Show the art panel", title: "Show the art panel", onclick: () => setCollapsed(false) }, icon("chevronRight"))
     );
 
-    refs = { portrait, info, objective, stats, bars, conditions, tip, menuButtons };
+    refs = { portrait, episode, caption, miniBars, objective, money, bars, yieldRow, conditions, tip, menuButtons };
     applyCollapsed();
     updateSidebar({ newTip: true });
 }
@@ -117,9 +156,9 @@ function applyCollapsed() {
     document.getElementById("app")?.classList.toggle("sidebar-collapsed", Boolean(getSettings().portraitCollapsed));
 }
 
-// One labelled bar, e.g. "Stamina  80 / 105" with a fill showing how full it is.
-// Each vital has its own colour (set in style.css by its name); below a
-// quarter full the bar gets "is-low" and turns red.
+// One labelled bar, e.g. "Stamina  80 / 105" with a fill showing how much is
+// left. Each vital has its own colour (set in style.css by its name); below a
+// quarter full the bar gets "is-low" and starts to pulse.
 function vitalBar(name, { current, max }) {
     const label = name[0].toUpperCase() + name.slice(1);
     const pct = max ? Math.round((current / max) * 100) : 0;
@@ -130,16 +169,6 @@ function vitalBar(name, { current, max }) {
             el("span", { class: "sb-bar-label", text: label }),
             el("span", { class: "sb-bar-value", text: `${current} / ${max}` })),
         el("div", { class: "sb-bar-track" }, el("div", { class: "sb-bar-fill", style: { width: `${pct}%` } }))
-    );
-}
-
-function infoRow(iconName, main, sub, label) {
-    return el(
-        "li",
-        { title: label },
-        icon(iconName),
-        el("span", { class: "sb-info-main", text: main }),
-        sub ? el("span", { class: "sb-info-sub", text: sub }) : null
     );
 }
 
@@ -167,12 +196,13 @@ function updateSidebar({ newTip = false } = {}) {
     const loc = DATA.locations?.[s.location];
 
     refs.portrait.dataset.ground = loc?.ground ?? "none";
-
-    const rows = [];
-    rows.push(infoRow("pin", loc?.name ?? "Unknown", loc?.region ?? null, "Location"));
-    rows.push(infoRow("calendar", `Episode ${s.episode}`, null, "Episode"));
-    rows.push(infoRow("coin", LOU.ui.credits(s.money ?? 0), null, "Money"));
-    refs.info.replaceChildren(...rows);
+    refs.episode.textContent = `Episode ${roman(s.episode)}`;
+    // replaceChildren() would print a missing region as the word "null",
+    // so empty slots are filtered out first.
+    refs.caption.replaceChildren(...[
+        el("div", { class: "art-place", text: loc?.name ?? "Unknown" }),
+        loc?.region ? el("div", { class: "art-region", text: loc.region }) : null,
+    ].filter(Boolean));
 
     const v = getVitals();
     const down = v.health.current <= 0;
@@ -182,24 +212,23 @@ function updateSidebar({ newTip = false } = {}) {
         else portraitActor.play("idle");
     }
 
-    const healthTone = describe(DATA.player?.conditionText?.health, v.health.current / v.health.max).tone;
-    refs.stats.replaceChildren(
-        el("div", { class: `sb-stat tone-${healthTone}` },
-            el("span", { class: "sb-stat-label", text: "Health" }),
-            el("span", { class: "sb-stat-value" }, el("strong", { text: String(v.health.current) }), el("span", { class: "sb-stat-max", text: ` / ${v.health.max}` }))),
-        el("div", { class: "sb-stat" },
-            el("span", { class: "sb-stat-label", text: "Yield level" }),
-            el("span", { class: "sb-stat-value is-yield" }, el("strong", { text: String(s.yieldLevel ?? "???") })))
-    );
-
     refs.objective.classList.toggle("is-empty", !s.objective);
     refs.objective.replaceChildren(
-        el("span", { class: "sb-label" }, icon("flag"), "Objective"),
+        el("span", { class: "sb-label", text: "Objective" }),
         el("div", { class: "sb-objective-text", text: s.objective ?? "Nothing pressing." })
     );
+    refs.money.textContent = LOU.ui.credits(s.money ?? 0);
 
-    // Health already has its big card above, so the bars cover the other two.
-    refs.bars.replaceChildren(...["stamina", "aether"].map((name) => vitalBar(name, v[name])));
+    // A labelled bar for each vital: the label and "72 / 100" on top,
+    // the bar underneath showing how much is left.
+    const vitals = ["health", "stamina", "aether"];
+    refs.bars.replaceChildren(...vitals.map((name) => vitalBar(name, v[name])));
+    refs.miniBars.replaceChildren(...vitals.map((name) => vitalBar(name, v[name])));
+
+    refs.yieldRow.replaceChildren(
+        el("span", { class: "sb-yield-label", text: "Yield level" }),
+        el("span", { class: "sb-yield-value", text: String(s.yieldLevel ?? "???") })
+    );
 
     refs.conditions.replaceChildren(
         el("span", { class: "sb-label", text: "Condition" }),
@@ -228,5 +257,5 @@ function setBadge(id, count, label = "new") {
     if (count) btn.append(el("span", { class: "badge", text: id === "objectives" ? "!" : String(count), "aria-label": `${count} ${label}` }));
 }
 
-LOU.sidebar = { mountSidebar, updateSidebar, toggleCollapsed, setCollapsed };
+LOU.sidebar = { mountSidebar, updateSidebar, toggleCollapsed, setCollapsed, vitalBar, conditionLines, roman, motes };
 })();

@@ -1,7 +1,9 @@
-// The fight screen, top to bottom: the stage, then Akira's panel and the
-// opponent's panel side by side (descriptions for the opponent, never
-// numbers), then the running log, then Akira's moves in one row. Plays each
-// round's events back one line at a time.
+// The fight screen uses all three columns:
+//   left   - Akira in his fighting pose, his bars and his condition
+//   middle - the round, the running log, then the move groups
+//   right  - the opponent (descriptions for the opponent, never numbers)
+// On phones both fighters share the band at the top instead.
+// Plays each round's events back one line at a time.
 //
 // runEncounter() resolves with "win" | "loss" | "draw" | "fled" once the
 // player presses Continue after the fight.
@@ -11,18 +13,20 @@
 
 const { DATA } = LOU.data;
 const { getState, setVital } = LOU.state;
-const { updateSidebar } = LOU.sidebar;
+const { updateSidebar, vitalBar, conditionLines, motes } = LOU.sidebar;
 const { createEncounter, resolveRound, playerOptions, enemyCondition } = LOU.combat;
 const { openingLine, intentLine, intentTagLabel, narrateRound } = LOU.narration;
 const { SpriteActor } = LOU.sprites;
 const { paceMs, animationsOn, getSettings, setSetting } = LOU.settings;
-const { el, icon, sleep, inline, formatText, openModal, closeModal } = LOU.ui;
-// The four categories shown first. Picking one shows its moves.
+const { el, icon, pixelIcon, sleep, inline, formatText, openModal, closeModal } = LOU.ui;
+// The four groups shown first, each with its pixel icon (see PIXEL_ICONS in
+// ui.js). Picking one shows its moves, so the list stays short even once
+// Akira knows a lot of moves.
 const GROUPS = [
-    ["attack", "Combat", "sword"],
+    ["attack", "Attacks", "sword"],
     ["defend", "Defense", "shield"],
-    ["recover", "Recovery", "wind"],
-    ["escape", "Flee", "run"],
+    ["recover", "Recovery", "cross"],
+    ["escape", "Flee", "flee"],
 ];
 
 function groupOf(kind) {
@@ -210,73 +214,96 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
         const blurbs = DATA.player?.moveText ?? {};
 
         // ---- layout ------------------------------------------------------------
-        const stage = el("div", { class: "stage", dataset: { ground: DATA.locations?.[s.location]?.ground ?? "dirt" } },
-            el("div", { class: "stage-sky" }),
-            el("div", { class: "stage-ground" }),
-            el("div", { class: "stage-anchor stage-left" }),
-            el("div", { class: "stage-anchor stage-right" }),
-            el("div", { class: "stage-round", text: "" }),
-            el("button", { class: "stage-help", type: "button", title: "Combat Tutorial", "aria-label": "Combat Tutorial", onclick: () => startTour(enemyId) }, "?")
-        );
-        // Each fighter's size on the stage comes from its data ("stageScale"
-        // in data/player.js and data/enemies.js), so a big beast can tower
-        // over Akira. Phones draw everyone at two thirds of that.
-        const screenFactor = window.matchMedia("(max-width: 480px)").matches ? 2 / 3 : 1;
-        const pActor = new SpriteActor("akira", { scale: (DATA.player?.stageScale ?? 1.5) * screenFactor });
-        const eActor = new SpriteActor(enc.enemy.sprite, { mirror: true, scale: (enemyDef.stageScale ?? 1.5) * screenFactor });
+        // Each fighter gets a little stage of its own: aether specks, a ground
+        // line and the sprite standing on it.
+        const fightArt = (side) => el("div", { class: `fight-art fight-art-${side}`, dataset: { ground: DATA.locations?.[s.location]?.ground ?? "dirt" } },
+            el("div", { class: "motes" }, motes(side === "you" ? 30 : 16)),
+            el("div", { class: "portrait-ground" }),
+            el("div", { class: "fight-anchor" }));
+        const youArt = fightArt("you");
+        const foeArt = fightArt("foe");
+
+        // How big each fighter is drawn comes from its data ("stageScale" in
+        // data/enemies.js). Akira is drawn at twice his real size, like in the
+        // art panel. Phones draw everyone smaller so both fit in the top band.
+        const phone = window.matchMedia("(max-width: 860px)");
+        const screenFactor = phone.matches ? 0.5 : 1;
+        const pActor = new SpriteActor("akira", { scale: 2 * screenFactor });
+        const eActor = new SpriteActor(enc.enemy.sprite, { mirror: true, scale: Math.min(enemyDef.stageScale ?? 1.5, 2.4) * screenFactor });
         if (pActor.has("ready")) pActor.setIdle("ready");
-        stage.querySelector(".stage-left").append(pActor.el);
-        stage.querySelector(".stage-right").append(eActor.el);
+        youArt.querySelector(".fight-anchor").append(pActor.el);
+        foeArt.querySelector(".fight-anchor").append(eActor.el);
+
+        const roundLabel = el("span", { class: "combat-round", text: "" });
+        const helpBtn = el("button", { class: "combat-help", type: "button", title: "Combat Tutorial", "aria-label": "Combat Tutorial", onclick: () => startTour(enemyId) }, "?");
 
         const foeName = el("div", { class: "foe-name", text: enemyDef.name });
         const foeHealth = el("div", { class: "foe-line foe-health" });
         const foeStamina = el("div", { class: "foe-line foe-stamina" });
         const foeTempo = el("div", { class: "tempo-line" });
 
-        const intentTag = el("span", { class: "intent-tag" });
         const intentText = el("p", { class: "intent-text" });
         const intent = el("div", { class: "intent", "aria-live": "polite" },
-            el("div", { class: "intent-head" }, el("span", { class: "intent-label", text: { he: "What he's doing", she: "What she's doing", it: "What it's doing" }[enc.enemy.pronouns] ?? "What they're doing" })),
+            el("span", { class: "intent-label", text: { he: "What he's doing", she: "What she's doing", it: "What it's doing" }[enc.enemy.pronouns] ?? "What they're doing" }),
             intentText
         );
 
         const log = el("div", { class: "combat-log", "aria-live": "polite" });
 
-        // The opponent's panel holds its read-out and what it's about to do.
-        // Name and "Ready" share the top line; condition and breathing share the next.
+        // The opponent's panel: its name and yield, how it looks, and what it's
+        // about to do. Words only, never numbers.
         const foe = el("div", { class: "foe-card" },
-            el("div", { class: "card-head" }, foeName, foeTempo),
+            foeName,
+            enemyDef.yieldLevel != null ? el("div", { class: "foe-yield", text: `Yield ${enemyDef.yieldLevel}` }) : null,
             el("div", { class: "foe-lines" }, foeHealth, foeStamina),
+            foeTempo,
             intent);
 
+        // Akira's panel: name, Ready / behind, his three bars and his condition.
         const youBars = el("div", { class: "you-bars" });
+        const youConditions = el("ul", { class: "you-conditions sb-condition-list" });
         const youTempo = el("div", { class: "tempo-line" });
+        const youYield = el("div", { class: "you-yield" });
         const you = el("div", { class: "you-card" },
             el("div", { class: "card-head" }, el("div", { class: "you-name", text: "Akira" }), youTempo),
-            youBars);
+            youYield,
+            youBars,
+            youConditions);
+
+        const youPanel = el("section", { class: "fight-you", "aria-label": "Akira" }, youArt, you);
+        const foePanel = el("section", { class: "fight-foe", "aria-label": enemyDef.name }, foeArt, foe);
+
+        // Desktop: Akira in the left column, the opponent in the right one.
+        // Phones: the right column is a hidden drawer, so both go in the band
+        // at the top. This runs again if the window is resized past the line.
+        const youSlot = document.querySelector(".fight-slot-you");
+        const foeSlot = document.querySelector(".fight-slot-foe");
+        function placeFighters() {
+            youSlot?.replaceChildren(youPanel);
+            if (phone.matches) youSlot?.append(foePanel);
+            else foeSlot?.replaceChildren(foePanel);
+        }
+        placeFighters();
+        phone.addEventListener("change", placeFighters);
+        function clearFighters() {
+            phone.removeEventListener("change", placeFighters);
+            youSlot?.replaceChildren();
+            foeSlot?.replaceChildren();
+        }
 
         const detail = el("div", { class: "action-detail" });
         const actions = el("div", { class: "actions" });
         const footer = el("div", { class: "combat-footer" });
 
-        // Rows, top to bottom: stage / Akira + opponent / log / moves.
+        // The middle column, top to bottom: round / log / moves.
         const root = el("section", { class: "combat", "aria-label": `Fight: ${enemyDef.name}` },
-            stage,
-            el("div", { class: "combat-status" }, you, foe),
+            el("div", { class: "combat-head" }, roundLabel, helpBtn),
             el("div", { class: "log-col" }, log, footer),
             el("div", { class: "action-panel" }, actions, detail)
         );
         container.replaceChildren(root);
 
         // ---- rendering helpers ---------------------------------------------------
-        function bar(label, cur, max, cls) {
-            const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-            return el("div", { class: `cbar ${cls}` },
-                el("div", { class: "cbar-head" }, el("span", { text: label }), el("span", { class: "cbar-num", text: `${Math.round(cur)} / ${max}` })),
-                el("div", { class: "cbar-track" }, el("div", { class: "cbar-fill", style: { width: `${pct}%` } }))
-            );
-        }
-
         // "Ready" or "Recovering: 5 ticks behind", from the lag the rules
         // carried over from last round.
         function tempoText(f) {
@@ -296,19 +323,22 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
             youTempo.classList.toggle("is-behind", enc.player.lag > 0);
 
             const p = enc.player;
-            const usesAether = p.moves.some((m) => (m.aetherCost ?? 0) > 0);
+            // Focus only shows up once Akira has a move that uses it.
             const usesFocus = p.moves.some((m) => (m.focusCost ?? 0) > 0 || m.kind === "charge");
+            // Aether always shows: he'll need it later.
             youBars.replaceChildren(...[
-                bar("Health", p.hp, p.maxHp, "is-health"),
-                bar("Stamina", p.stamina, p.maxStamina, "is-stamina"),
-                usesAether ? bar("Aether", p.aether, p.maxAether, "is-aether") : null,
-                usesFocus ? bar("Focus", p.focus, p.maxFocus, "is-focus") : null,
+                vitalBar("health", { current: Math.round(p.hp), max: p.maxHp }),
+                vitalBar("stamina", { current: Math.round(p.stamina), max: p.maxStamina }),
+                vitalBar("aether", { current: Math.round(p.aether), max: p.maxAether }),
+                usesFocus ? vitalBar("focus", { current: Math.round(p.focus), max: p.maxFocus }) : null,
             ].filter(Boolean));
             // Keep the sidebar in step with the fight.
             setVital("health", p.hp);
             setVital("stamina", p.stamina);
             setVital("aether", p.aether);
             updateSidebar();
+            youYield.textContent = `Yield level ${getState().yieldLevel ?? "???"}`;
+            youConditions.replaceChildren(...conditionLines().map((l) => el("li", { class: `tone-${l.tone || "calm"}`, text: l.text })));
         }
 
         function renderIntent() {
@@ -317,7 +347,7 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
             // No Quick/Slow tag for now: the description is the only clue.
             // (A later "instinct" system can reveal more.)
             intentText.textContent = intentLine(enc);
-            stage.querySelector(".stage-round").textContent = `Round ${enc.round}`;
+            roundLabel.textContent = `Round ${enc.round}`;
         }
 
         function logLine(text, tone = "", { round = false, tick = null } = {}) {
@@ -368,15 +398,18 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
         // null = showing the categories; otherwise the open category's id.
         let openGroup = null;
 
-        function moveButton(opt, g, label, ic, key) {
+        // One move: its name, then small notes (cost, ticks). Hovering it opens
+        // the details box. The number keys still pick moves; they just aren't
+        // printed on screen any more.
+        function moveButton(opt, g) {
             const chips = [];
-            if (opt.move.staminaCost) chips.push(el("span", { class: "chip chip-stamina", text: `${opt.move.staminaCost} sta` }));
-            if (opt.move.aetherCost) chips.push(el("span", { class: "chip chip-aether", text: `${opt.move.aetherCost} ae` }));
+            if (opt.move.staminaCost) chips.push(el("span", { class: "chip chip-stamina", text: `${opt.move.staminaCost} stamina` }));
+            if (opt.move.aetherCost) chips.push(el("span", { class: "chip chip-aether", text: `${opt.move.aetherCost} aether` }));
             if (opt.focusCost) chips.push(el("span", { class: "chip chip-focus", text: `${opt.focusCost} focus` }));
             if (opt.usesLeft != null) chips.push(el("span", { class: "chip", text: `${opt.usesLeft} left` }));
             chips.push(el("span", { class: "chip chip-ticks", title: "Frame cost: startup + recovery", text: `${opt.frames} ticks` }));
             return el("button", {
-                class: `action-btn group-${g}`,
+                class: `action-btn action-move group-${g}`,
                 type: "button",
                 disabled: Boolean(opt.blocked) || busy || null,
                 title: opt.blocked ?? null,
@@ -386,9 +419,6 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
                 onfocus: () => showDetail(opt),
                 onblur: () => showDetail(null),
             },
-            el("span", { class: "action-top" },
-                el("span", { class: "action-key", text: key <= 9 ? String(key) : "" }),
-                el("span", { class: "action-group-label", title: label }, icon(ic))),
             el("span", { class: "action-name", text: opt.move.name }),
             el("span", { class: "action-chips" }, chips),
             opt.blocked ? el("span", { class: "action-blocked", text: opt.blocked }) : null);
@@ -402,7 +432,8 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
             currentOptions = [];
 
             if (!openGroup) {
-                // Categories, side by side. Same buttons as the moves.
+                // The four groups, one per row: icon, name, how many moves.
+                nodes.push(el("div", { class: "actions-prompt", text: "What does Akira do?" }));
                 let n = 0;
                 for (const [g, label, ic] of GROUPS) {
                     const opts = byGroup.get(g);
@@ -412,31 +443,33 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
                     const usable = opts.some((o) => !o.blocked);
                     const pick = () => { openGroup = g; renderActions(); };
                     currentOptions.push({ key, pick });
+                    const hint = g === "escape" && opts.length === 1 ? (opts[0].move.name) : opts.length === 1 ? "1 move" : `${opts.length} moves`;
                     nodes.push(el("button", {
                         class: `action-btn action-group group-${g}`,
                         type: "button",
                         disabled: !usable || busy || null,
                         onclick: pick,
                     },
-                    el("span", { class: "action-top" },
-                        el("span", { class: "action-key", text: String(key) }),
-                        el("span", { class: "action-group-label" }, icon(ic))),
-                    el("span", { class: "action-name", text: label }),
-                    el("span", { class: "action-chips" }, el("span", { class: "chip", text: opts.length === 1 ? "1 move" : `${opts.length} moves` }))));
+                    pixelIcon(ic, "action-icon"),
+                    el("span", { class: "action-text" },
+                        el("span", { class: "action-name", text: label }),
+                        el("span", { class: "action-hint", text: hint })),
+                    el("span", { class: "action-arrow", text: "›" })));
                 }
             } else {
                 const [g, label, ic] = GROUPS.find(([id]) => id === openGroup);
+                const back = () => { openGroup = null; renderActions(); };
+                // Header: the group's icon and name, with a way back to all four.
+                nodes.push(el("div", { class: `actions-head group-${g}` },
+                    pixelIcon(ic, "action-icon"),
+                    el("span", { class: "actions-head-name", text: label }),
+                    el("button", { class: "actions-back", type: "button", disabled: busy || null, onclick: back }, "‹ back to all")));
                 byGroup.get(g).forEach((opt, i) => {
                     const key = i + 1;
                     currentOptions.push({ key, pick: () => choose(opt) });
-                    nodes.push(moveButton(opt, g, label, ic, key));
+                    nodes.push(moveButton(opt, g));
                 });
-                const back = () => { openGroup = null; renderActions(); };
                 currentOptions.push({ key: "`", pick: back });
-                nodes.push(el("button", { class: "action-btn action-back", type: "button", disabled: busy || null, onclick: back },
-                    el("span", { class: "action-top" }, el("span", { class: "action-key", text: "`" })),
-                    el("span", { class: "action-name", text: "Back" }),
-                    el("span", { class: "action-chips" }, el("span", { class: "chip", text: "Categories" }))));
             }
             actions.replaceChildren(...nodes);
             actions.classList.toggle("is-busy", busy);
@@ -478,10 +511,12 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
                     if (ev.result === "evaded" || ev.result === "grazed") defender.play("evade");
                     else if (ev.damage > 0 && !ev.ko) defender.play(ev.severity === "heavy" || ev.severity === "brutal" ? "stagger" : "hit");
                     if (ev.damage > 0) {
-                        stage.classList.remove("is-shaking", "is-flash-bad", "is-flash-good");
-                        void stage.offsetWidth;
-                        if (ev.severity === "heavy" || ev.severity === "brutal") stage.classList.add("is-shaking");
-                        stage.classList.add(ev.targetSide === "player" ? "is-flash-bad" : "is-flash-good");
+                        // Flash (and on a heavy hit, shake) the panel of whoever got hit.
+                        const hitArt = ev.targetSide === "player" ? youArt : foeArt;
+                        hitArt.classList.remove("is-shaking", "is-flash-bad", "is-flash-good");
+                        void hitArt.offsetWidth;
+                        if (ev.severity === "heavy" || ev.severity === "brutal") hitArt.classList.add("is-shaking");
+                        hitArt.classList.add(ev.targetSide === "player" ? "is-flash-bad" : "is-flash-good");
                     }
                     logLine(line.text, line.tone, { tick: ev.at });
                     renderFighters();
@@ -532,7 +567,7 @@ function runEncounter(container, { enemyId, canFlee = false, modifiers = {} }) {
             st.vitals.aether = Math.max(0, Math.round(enc.player.aether));
 
             const label = { win: "Continue", loss: "Continue", draw: "Continue", fled: "Keep running" }[outcome];
-            const btn = el("button", { class: "choice combat-continue", type: "button", autofocus: true, onclick: () => { activeKeyHandler = null; resolve(outcome); } },
+            const btn = el("button", { class: "choice combat-continue", type: "button", autofocus: true, onclick: () => { activeKeyHandler = null; clearFighters(); resolve(outcome); } },
                 el("span", { class: "choice-key", text: "1" }), el("span", { class: "choice-text", text: label }));
             footer.replaceChildren(btn);
             activeKeyHandler = (key) => { if (key === "1" || key === "Enter") { btn.click(); return true; } return false; };

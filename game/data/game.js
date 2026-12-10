@@ -2,6 +2,7 @@
 LOU_DATA.game = {
   "title": "Lyte of Utopia",
   "subtitle": "A text RPG based on the web novel",
+  "tagline": "The war for Utopia's legacy has begun.",
   "version": "0.2.1",
   "build": "demo",
   "startScene": "ep1Opening",

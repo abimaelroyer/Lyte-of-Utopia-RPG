@@ -66,6 +66,8 @@ function tickPlaytime() {
 
 // ---- title screen -------------------------------------------------------------
 
+let titleHero = null;
+
 function showTitle() {
     onTitle = true;
     inFight = false;
@@ -89,11 +91,23 @@ function showTitle() {
     const storageNote = Saves.storageAvailable() ? null
         : el("p", { class: "title-warn", text: "This browser is blocking local storage, so saves won't persist. Try a normal (not private) window." });
 
+    // Akira stands on a line between the title and the menu, with the
+    // aether specks drifting behind everything.
+    titleHero?.destroy();
+    titleHero = new LOU.sprites.SpriteActor("akira", { scale: 1.25 });
+    const hero = el("div", { class: "title-hero" }, el("div", { class: "title-hero-anchor" }, titleHero.el));
+    const specks = Array.from({ length: 70 }, () => el("span", {
+        class: `mote${Math.random() < 0.3 ? " is-violet" : ""}${Math.random() < 0.2 ? " is-big" : ""}`,
+        style: { left: `${(Math.random() * 100).toFixed(1)}%`, top: `${(Math.random() * 100).toFixed(1)}%`, animationDelay: `${(-Math.random() * 6).toFixed(2)}s` },
+    }));
+
     $("title-screen").replaceChildren(
+        el("div", { class: "motes" }, specks),
         el("div", { class: "title-inner" },
             el("p", { class: "title-kicker", text: g.subtitle ?? "" }),
             el("h1", { class: "title-name", text: g.title ?? "Lyte of Utopia" }),
-            el("p", { class: "title-ep", text: "Episode 1" }),
+            g.tagline ? el("p", { class: "title-tagline", text: g.tagline }) : null,
+            hero,
             el("nav", { class: "title-menu", "aria-label": "Title menu" }, buttons),
             storageNote,
             el("p", { class: "title-warning", text: "Contains violence, gore and mature themes." }),
